@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -14,7 +16,8 @@ import java.util.Set;
 
 @Entity
 @NoArgsConstructor
-@Data
+@Getter
+@Setter
 @Table(name = "users",
     uniqueConstraints = {
         @UniqueConstraint(columnNames = "username"),
@@ -27,16 +30,16 @@ public class User {
     private Long userId;
     @NotBlank
     @Size(min = 1, max = 20, message = "username must be between 1 to 20 characteristics.")
-    @Column(name = "username")
+    @Column(name = "username", length = 20, nullable = false)
     private String userName;
     @NotBlank
     @Size(min = 1, max = 50, message = "email must be between 1 to  50 characteristics.")
     @Email
-    @Column(name = "email")
+    @Column(name = "email", length = 50, nullable = false)
     private String email;
 
     @Size(min = 5, max = 120, message = "password must be between 5 to  120 characteristics.")
-    @Column(name = "password")
+    @Column(name = "password", length = 120)
     private String password;
 
     public User(String userName, String email, String password) {
@@ -44,14 +47,8 @@ public class User {
         this.email = email;
         this.password = password;
     }
-    @ToString.Exclude
-    @OneToMany(mappedBy = "user" , orphanRemoval = true)
-    private Set<Product> products;
 
-    @Setter
-    @Getter
-    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE}
-            ,fetch = FetchType.EAGER)
+    @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),
@@ -59,12 +56,9 @@ public class User {
     )
     private Set<Role> roles = new HashSet<>();
 
-    @ToString.Exclude
     @OneToOne(mappedBy = "user", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, orphanRemoval = true)
     private Cart cart;
 
-
     @OneToMany(mappedBy = "user", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, orphanRemoval = true)
     private List<Address> addresses = new ArrayList<>();
-
 }

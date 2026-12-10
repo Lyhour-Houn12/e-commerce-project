@@ -1,6 +1,8 @@
 package com.ecommerce.project.util;
 
 import com.ecommerce.project.entity.User;
+import com.ecommerce.project.entity.enumerated.Permission;
+import com.ecommerce.project.entity.enumerated.RoleApp;
 import com.ecommerce.project.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -14,21 +16,40 @@ public class AuthUtil {
     private final UserRepository userRepository;
 
     public String loggedInEmail() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        User user = userRepository.findByUserName(authentication.getName())
-                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
-        return user.getEmail();
+        return loggedUser().getEmail();
     }
-    public Long  loggedInUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        User user = userRepository.findByUserName(authentication.getName())
-                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
-        return user.getUserId();
+
+    public Long loggedInUserId() {
+        return loggedUser().getUserId();
     }
-    public User loggedUser(){
+
+    public User loggedUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        User user = userRepository.findByUserName(authentication.getName())
+        if (authentication == null) {
+            throw new UsernameNotFoundException("Username not found");
+        }
+        return userRepository.findByUserName(authentication.getName())
                 .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
-        return user;
+    }
+
+    /** True when the current request carries a valid token for a user with ROLE_ADMIN. */
+    public boolean isAdmin() {
+        return hasRole(RoleApp.ROLE_ADMIN);
+    }
+
+    public boolean hasRole(RoleApp role) {
+        return hasAuthority(role.name());
+    }
+
+    public boolean hasPermission(Permission permission) {
+        return hasAuthority(permission.name());
+    }
+
+    private static boolean hasAuthority(String name) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null
+                && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream()
+                        .anyMatch(authority -> name.equals(authority.getAuthority()));
     }
 }

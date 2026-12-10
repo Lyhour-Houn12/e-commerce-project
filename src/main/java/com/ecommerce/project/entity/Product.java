@@ -1,19 +1,17 @@
 package com.ecommerce.project.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Fetch;
-import org.hibernate.engine.internal.Cascade;
-import org.springframework.data.repository.cdi.Eager;
+import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Data
-@AllArgsConstructor
+@Getter
+@Setter
 @NoArgsConstructor
 @Table(name = "products")
 public class Product {
@@ -23,18 +21,32 @@ public class Product {
     private String productName;
     private String description;
     private String image;
+    /** Cloudinary public_id of {@link #image}, used to delete the old file when it is replaced. */
+    private String imagePublicId;
     private Integer quantity;
-    private Double price;
-    private Double discount;
-    private Double specialPrice;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal price;
+    /** Discount in percent, 0–100. */
+    @Column(precision = 5, scale = 2)
+    private BigDecimal discount;
+    /** Selling price after the discount. */
+    @Column(precision = 19, scale = 2)
+    private BigDecimal specialPrice;
+
+    /** Inactive products are hidden from the shop but kept for order and financial history. */
+    @Column(nullable = false)
+    private boolean active = true;
+
     @ManyToOne
     @JoinColumn(name = "category_id")
     private Category category;
 
-    @ManyToOne
-    @JoinColumn(name = "seller_id")
-    private User user;
+    /** Who created the product (for history only; products belong to the business). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id")
+    private User createdBy;
 
-    @OneToMany(mappedBy = "product", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "product")
     private List<CartItem> cartItems = new ArrayList<>();
 }

@@ -1,18 +1,17 @@
 package com.ecommerce.project.controller;
 
 import com.ecommerce.project.config.AppConstants;
-import com.ecommerce.project.entity.Product;
 import com.ecommerce.project.payload.ProductDTO;
 import com.ecommerce.project.payload.ProductResponse;
 import com.ecommerce.project.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -20,18 +19,10 @@ import java.util.List;
 public class ProductController {
     private final ProductService productService;
 
-    @PostMapping("/admin/categories/{categoryId}/product")
-    public ResponseEntity<?> addProduct(@RequestBody ProductDTO productDTO, @PathVariable Long categoryId){
-        ProductDTO savedProductDTO = productService.addProduct(productDTO,categoryId);
-        return new ResponseEntity<>(savedProductDTO, HttpStatus.CREATED);
-    }
-    @PostMapping("/seller/categories/{categoryId}/product")
-    public ResponseEntity<?> addProductSeller(@RequestBody ProductDTO productDTO, @PathVariable Long categoryId){
-        ProductDTO savedProductDTO = productService.addProduct(productDTO,categoryId);
-        return new ResponseEntity<>(savedProductDTO, HttpStatus.CREATED);
-    }
+    // ---- shop (public, active products only) ----
+
     @GetMapping("/public/products")
-    public ResponseEntity<?> getAllProducts(
+    public ResponseEntity<ProductResponse> getAllProducts(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "pageNumber", defaultValue = AppConstants.PAGE_NUMBER, required = false) Integer pageNumber,
@@ -39,83 +30,73 @@ public class ProductController {
             @RequestParam(value = "sortBy",     defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortBy,
             @RequestParam(value = "sortDir",    defaultValue = AppConstants.SORT_DIR,    required = false) String sortDir
     ){
-        ProductResponse productResponse = productService.getAllProducts(pageNumber, pageSize, sortBy, sortDir , keyword, category);
-        return new ResponseEntity<>(productResponse, HttpStatus.OK);
+        return ResponseEntity.ok(productService.getAllProducts(pageNumber, pageSize, sortBy, sortDir, keyword, category, false));
     }
+
     @GetMapping("/public/category/{categoryId}/products")
-    public ResponseEntity<?> getAllProductsByCategory(@PathVariable Long categoryId,
+    public ResponseEntity<ProductResponse> getAllProductsByCategory(@PathVariable Long categoryId,
                                                       @RequestParam(value = "pageNumber", defaultValue = AppConstants.PAGE_NUMBER, required = false) Integer pageNumber,
                                                       @RequestParam(value = "pageSize", defaultValue = AppConstants.PAGE_SIZE, required = false) Integer pageSize,
-                                                      @RequestParam(value = "sortBy", defaultValue = AppConstants.SORT_DIR, required = false) String sortBy,
-                                                      @RequestParam(value = "sortDir", defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortDir){
-        ProductResponse productResponse = productService.getProductByCategory(categoryId,pageNumber,pageSize, sortBy, sortDir);
-        return new ResponseEntity<>(productResponse, HttpStatus.OK);
+                                                      @RequestParam(value = "sortBy", defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortBy,
+                                                      @RequestParam(value = "sortDir", defaultValue = AppConstants.SORT_DIR, required = false) String sortDir){
+        return ResponseEntity.ok(productService.getProductByCategory(categoryId, pageNumber, pageSize, sortBy, sortDir));
     }
+
     @GetMapping("/public/products/keyword/{keyword}")
-    public ResponseEntity<?> getProductsByKeyword(@PathVariable String keyword,
+    public ResponseEntity<ProductResponse> getProductsByKeyword(@PathVariable String keyword,
                                                   @RequestParam(value = "pageNumber", defaultValue = AppConstants.PAGE_NUMBER, required = false) Integer pageNumber,
                                                   @RequestParam(value = "pageSize", defaultValue = AppConstants.PAGE_SIZE, required = false) Integer pageSize,
-                                                  @RequestParam(value = "sortBy", defaultValue = AppConstants.SORT_DIR, required = false) String sortBy,
-                                                  @RequestParam(value = "sortDir", defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortDir){
-        ProductResponse productResponse = productService.getProductsByKeyword(keyword,pageNumber,pageSize, sortBy, sortDir);
-        return new ResponseEntity<>(productResponse, HttpStatus.FOUND);
-    }
-    @PutMapping("/admin/product/{productId}")
-    public ResponseEntity<?> updateProduct(@RequestBody ProductDTO productDTO, @PathVariable Long productId){
-        ProductDTO updateProductDTO = productService.updateProduct(productDTO, productId);
-        return ResponseEntity.ok(updateProductDTO);
-    }
-    @PutMapping("/seller/product/{productId}")
-    public ResponseEntity<?> updateProductForSeller(@RequestBody ProductDTO productDTO, @PathVariable Long productId){
-        ProductDTO updateProductDTO = productService.updateProduct(productDTO, productId);
-        return ResponseEntity.ok(updateProductDTO);
-    }
-    @DeleteMapping("/admin/product/{productId}")
-    public ResponseEntity<?> deleteProduct(@PathVariable Long productId){
-        ProductDTO deleteProductDTO = productService.deleteProduct(productId);
-        return new  ResponseEntity<>(deleteProductDTO, HttpStatus.OK);
-    }
-    @DeleteMapping("/seller/product/{productId}")
-    public ResponseEntity<?> deleteProductForSeller(@PathVariable Long productId){
-        ProductDTO deleteProductDTO = productService.deleteProduct(productId);
-        return new  ResponseEntity<>(deleteProductDTO, HttpStatus.OK);
-    }
-    @PutMapping("/admin/product/{productId}/image")
-    public ResponseEntity<?> updateProductImage(@PathVariable Long productId, @RequestParam(name = "image") MultipartFile file) throws IOException {
-        ProductDTO updatedProduct = productService.updateProductImage(productId, file);
-        return ResponseEntity.ok(updatedProduct);
-    }
-    @PutMapping("/seller/product/{productId}/image")
-    public ResponseEntity<?> updateProductImageForSeller(@PathVariable Long productId, @RequestParam(name = "image") MultipartFile file) throws IOException {
-        ProductDTO updatedProduct = productService.updateProductImage(productId, file);
-        return ResponseEntity.ok(updatedProduct);
+                                                  @RequestParam(value = "sortBy", defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortBy,
+                                                  @RequestParam(value = "sortDir", defaultValue = AppConstants.SORT_DIR, required = false) String sortDir){
+        return ResponseEntity.ok(productService.getProductsByKeyword(keyword, pageNumber, pageSize, sortBy, sortDir));
     }
 
+    // ---- back office ----
+
+    /** All products, including inactive ones unless includeInactive=false. */
     @GetMapping("/admin/products")
-    public ResponseEntity<?> getAllProductsForAdmin(
+    @PreAuthorize("hasAuthority('PRODUCT_READ')")
+    public ResponseEntity<ProductResponse> getAllProductsForAdmin(
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "includeInactive", defaultValue = "true") boolean includeInactive,
             @RequestParam(value = "pageNumber", defaultValue = AppConstants.PAGE_NUMBER, required = false) Integer pageNumber,
             @RequestParam(value = "pageSize",   defaultValue = AppConstants.PAGE_SIZE,   required = false) Integer pageSize,
             @RequestParam(value = "sortBy",     defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortBy,
             @RequestParam(value = "sortDir",    defaultValue = AppConstants.SORT_DIR,    required = false) String sortDir
     ){
-        ProductResponse productResponse = productService.getAllProducts(pageNumber, pageSize, sortBy, sortDir , keyword, category);
-        return new ResponseEntity<>(productResponse, HttpStatus.OK);
+        return ResponseEntity.ok(productService.getAllProducts(pageNumber, pageSize, sortBy, sortDir, keyword, category, includeInactive));
     }
 
-    @GetMapping("/seller/products")
-    public ResponseEntity<?> getAllProductsSellerAdmin(
-            @RequestParam(value = "keyword", required = false) String keyword,
-            @RequestParam(value = "category", required = false) String category,
-            @RequestParam(value = "pageNumber", defaultValue = AppConstants.PAGE_NUMBER, required = false) Integer pageNumber,
-            @RequestParam(value = "pageSize",   defaultValue = AppConstants.PAGE_SIZE,   required = false) Integer pageSize,
-            @RequestParam(value = "sortBy",     defaultValue = AppConstants.SORT_PRODUCT_BY, required = false) String sortBy,
-            @RequestParam(value = "sortDir",    defaultValue = AppConstants.SORT_DIR,    required = false) String sortDir
-    ){
-        ProductResponse productResponse = productService.getAllProductsForSeller(pageNumber, pageSize, sortBy, sortDir , keyword, category);
-        return new ResponseEntity<>(productResponse, HttpStatus.OK);
+    @PostMapping("/admin/categories/{categoryId}/product")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
+    public ResponseEntity<ProductDTO> addProduct(@RequestBody ProductDTO productDTO, @PathVariable Long categoryId){
+        return new ResponseEntity<>(productService.addProduct(productDTO, categoryId), HttpStatus.CREATED);
     }
 
+    @PutMapping("/admin/product/{productId}")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
+    public ResponseEntity<ProductDTO> updateProduct(@RequestBody ProductDTO productDTO, @PathVariable Long productId){
+        return ResponseEntity.ok(productService.updateProduct(productDTO, productId));
+    }
 
+    /** Products are never hard-deleted: this deactivates the product (hidden from the shop, kept for history). */
+    @DeleteMapping("/admin/product/{productId}")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
+    public ResponseEntity<ProductDTO> deactivateProduct(@PathVariable Long productId){
+        return ResponseEntity.ok(productService.setActive(productId, false));
+    }
+
+    /** Activate (value=true) or deactivate (value=false) a product. */
+    @PutMapping("/admin/product/{productId}/active")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
+    public ResponseEntity<ProductDTO> setProductActive(@PathVariable Long productId, @RequestParam("value") boolean active){
+        return ResponseEntity.ok(productService.setActive(productId, active));
+    }
+
+    @PutMapping("/admin/product/{productId}/image")
+    @PreAuthorize("hasAuthority('PRODUCT_WRITE')")
+    public ResponseEntity<ProductDTO> updateProductImage(@PathVariable Long productId, @RequestParam(name = "image") MultipartFile file) throws IOException {
+        return ResponseEntity.ok(productService.updateProductImage(productId, file));
+    }
 }

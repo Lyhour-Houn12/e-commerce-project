@@ -38,7 +38,6 @@ public class JwtUtils {
      //get token from header
     public String getJwtFromHeader(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
-        logger.debug("Authorization header: {}", bearerToken);
         if(bearerToken != null && bearerToken.startsWith("Bearer ")) {
             return bearerToken.substring(7);
         }
@@ -71,7 +70,6 @@ public class JwtUtils {
     // validate token
     public boolean validateToken(String token){
         try{
-            System.out.println("Validating token");
             Jwts.parser()
                     .verifyWith((SecretKey) key())
                     .build()

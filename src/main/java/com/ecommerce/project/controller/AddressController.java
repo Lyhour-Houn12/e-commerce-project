@@ -1,6 +1,5 @@
 package com.ecommerce.project.controller;
 
-import com.ecommerce.project.entity.User;
 import com.ecommerce.project.payload.AddressDTO;
 import com.ecommerce.project.service.AddressService;
 import com.ecommerce.project.util.AuthUtil;
@@ -18,11 +17,11 @@ public class AddressController {
 
     @PostMapping("/addresses")
     public ResponseEntity<?> createAddress(@RequestBody AddressDTO addressDTO) {
-        User user = authUtil.loggedUser();
-        AddressDTO addresses = addressService.createAddress(addressDTO, user);
+        AddressDTO addresses = addressService.createAddress(addressDTO);
         return ResponseEntity.ok(addresses);
     }
 
+    /** The logged-in user's own addresses. */
     @GetMapping("/addresses")
     public ResponseEntity<?> getAddress() {
         return  ResponseEntity.ok(addressService.getAddresses());
@@ -31,6 +30,7 @@ public class AddressController {
     public ResponseEntity<?> getAddress(@PathVariable Long addressId) {
         return  ResponseEntity.ok(addressService.getAddress(addressId));
     }
+    /** A user's addresses: the user themselves or an admin. */
     @GetMapping("/addresses/{userId}")
     public ResponseEntity<?> getAddresses(@PathVariable Long userId) {
         return  ResponseEntity.ok(addressService.getAddressesByUser(userId));

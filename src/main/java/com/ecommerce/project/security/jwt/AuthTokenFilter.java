@@ -53,7 +53,6 @@ public class AuthTokenFilter extends OncePerRequestFilter {
 
     private String parseJwt(HttpServletRequest request) {
         String jwt = jwtUtils.getJwtFromHeader(request);
-        logger.debug("Authentication parsed jwt token: {}", jwt);
         return jwt;
     }
 }

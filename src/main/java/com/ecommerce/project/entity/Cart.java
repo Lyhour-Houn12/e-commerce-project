@@ -1,19 +1,20 @@
 package com.ecommerce.project.entity;
 
-
+import com.ecommerce.project.util.Money;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
 @Table(name = "carts")
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@Data
 public class Cart {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,6 +27,6 @@ public class Cart {
     @OneToMany(mappedBy = "cart", cascade = {CascadeType.PERSIST, CascadeType.MERGE,  CascadeType.REFRESH}, orphanRemoval = true)
     private List<CartItem> cartItems = new ArrayList<>();
 
-    private Double totalPrice = 0.0;
-
+    @Column(precision = 19, scale = 2)
+    private BigDecimal totalPrice = Money.ZERO;
 }

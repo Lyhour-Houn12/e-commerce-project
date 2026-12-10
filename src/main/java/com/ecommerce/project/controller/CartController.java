@@ -1,16 +1,13 @@
 package com.ecommerce.project.controller;
 
-import com.ecommerce.project.entity.Cart;
-import com.ecommerce.project.entity.CartItem;
 import com.ecommerce.project.payload.CartDTO;
 import com.ecommerce.project.payload.CartItemDTO;
-import com.ecommerce.project.repository.CartRepository;
 import com.ecommerce.project.service.CartService;
-import com.ecommerce.project.util.AuthUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,9 +17,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CartController {
     private final CartService cartService;
-
-    private final AuthUtil authUtil;
-    private final CartRepository cartRepository;
 
     @PostMapping("/cart/create")
     public ResponseEntity<String> addProductToCart(@Valid @RequestBody List<CartItemDTO> cartItems) {
@@ -35,35 +29,33 @@ public class CartController {
         CartDTO cart = cartService.addProductToCart(productId, quantity);
         return new ResponseEntity<>(cart, HttpStatus.CREATED);
     }
-    @GetMapping("/carts")
-    public ResponseEntity<?> getCarts(){
-        List<CartDTO> carts = cartService.getCarts();
-        return new ResponseEntity<>(carts, HttpStatus.FOUND);
+
+    /** All carts in the system (back office). */
+    @GetMapping("/admin/carts")
+    @PreAuthorize("hasAuthority('CART_READ')")
+    public ResponseEntity<List<CartDTO>> getCarts(){
+        return ResponseEntity.ok(cartService.getCarts());
     }
+
     @GetMapping("/cart/{cartId}")
-    public ResponseEntity<?> getCartById(@PathVariable Long cartId){
-        CartDTO cart = cartService.getCartById(cartId);
-        return new ResponseEntity<>(cart, HttpStatus.OK);
+    public ResponseEntity<CartDTO> getCartById(@PathVariable Long cartId){
+        return ResponseEntity.ok(cartService.getCartById(cartId));
     }
 
     @GetMapping("/carts/users/cart")
-    public ResponseEntity<?> getCartsByUser(){
-        String emailId = authUtil.loggedInEmail();
-        Cart cart = cartRepository.findCartByEmail(emailId);
-        Long cartId = cart.getCartId();
-        CartDTO carts = cartService.getCartByUserId(emailId, cartId);
-        return ResponseEntity.ok(carts);
+    public ResponseEntity<CartDTO> getCartsByUser(){
+        return ResponseEntity.ok(cartService.getCurrentUserCart());
     }
+
     @PutMapping("/cart/products/{productId}/quantity/{operation}")
     public ResponseEntity<?> updateProduct(@PathVariable Long productId, @PathVariable String operation) {
         CartDTO cart = cartService.updateProductQuantityInCart(productId, operation.equalsIgnoreCase("delete") ? -1: 1);
         return new ResponseEntity<>(cart, HttpStatus.OK);
     }
+
     @DeleteMapping("/cart/{cartId}/product/{productId}")
     public ResponseEntity<?> removeProductFromCart(@PathVariable Long cartId, @PathVariable Long productId) {
-        String removingCart = cartService.deleteProductFromCart(cartId, productId);
+        String removingCart = cartService.removeProductFromCurrentUserCart(cartId, productId);
         return new ResponseEntity<>(removingCart, HttpStatus.OK);
     }
-
-
 }

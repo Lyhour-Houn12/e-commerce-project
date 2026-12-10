@@ -10,6 +10,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -36,8 +38,15 @@ public class UserDetailsImpl implements UserDetails {
     }
 
     public static UserDetailsImpl build(User user){
-        List<GrantedAuthority> authorities = user.getRoles().stream()
-                .map(role -> new SimpleGrantedAuthority(role.getRoleName().name()))
+        // Authorities = role names (ROLE_ADMIN, for hasRole checks) + every permission of
+        // those roles (PRODUCT_WRITE, ..., for hasAuthority checks).
+        Set<String> names = new LinkedHashSet<>();
+        user.getRoles().forEach(role -> {
+            names.add(role.getRoleName());
+            role.getPermissions().forEach(permission -> names.add(permission.name()));
+        });
+        List<GrantedAuthority> authorities = names.stream()
+                .map(name -> (GrantedAuthority) new SimpleGrantedAuthority(name))
                 .collect(Collectors.toList());
         return  new UserDetailsImpl(
           user.getUserId(),

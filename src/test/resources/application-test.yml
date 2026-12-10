@@ -1,0 +1,7 @@
+# Integration tests run against a separate local database. The schema is wiped and rebuilt
+# from the Flyway migrations before every test run (see TestDatabaseConfig).
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/e_commerce_test}
+  flyway:
+    clean-disabled: false
